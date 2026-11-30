@@ -52,7 +52,11 @@
                             <Button x:Name="btnFinishCount" Content="Finish Session" Padding="10,4"
                                     Margin="0,0,8,0" IsEnabled="False" Click="BtnFinishCount_Click"/>
                             <Button x:Name="btnSaveCount" Content="Save Count" Padding="12,4"
-                                    IsEnabled="False" Click="BtnSaveCount_Click"/>
+                                    Margin="0,0,20,0" IsEnabled="False" Click="BtnSaveCount_Click"/>
+                            <Button x:Name="btnSimulateScan" Content="Simulate Terminal Scan" Padding="10,4"
+                                    Margin="0,0,8,0" IsEnabled="False" Click="BtnSimulateScan_Click"/>
+                            <Button x:Name="btnSyncTerminal" Content="Sync Terminal Data" Padding="10,4"
+                                    IsEnabled="False" Click="BtnSyncTerminal_Click"/>
                         </StackPanel>
                     </Grid>
                 </GroupBox>
@@ -109,34 +113,60 @@
                     <Button Content="Create / Update Audit Objects" HorizontalAlignment="Left" Padding="12,5"
                             Click="BtnCreateAuditObjects_Click"/>
 
-                    <GroupBox Header="Add an audit column (ALTER TABLE)" Padding="10" Margin="0,12,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Column name:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox x:Name="txtColumnName" Width="180" Margin="0,0,12,0"/>
-                            <TextBlock Text="Type:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox x:Name="cmbColumnType" Width="130" SelectedIndex="0" Margin="0,0,12,0">
-                                <ComboBoxItem Content="VARCHAR2(100)"/>
-                                <ComboBoxItem Content="NUMBER"/>
-                                <ComboBoxItem Content="DATE"/>
-                            </ComboBox>
-                            <Button Content="Add Column" Padding="10,4" Click="BtnAddColumn_Click"/>
+                    <GroupBox Header="Close a quarter: dedicated audit table + summary view (CREATE TABLE / CREATE VIEW)"
+                              Padding="10" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Copies the completed counts of one quarter into its own table (e.g. QUARTERLY_STOCK_AUDIT_2026Q4) and creates a per-branch summary view for it (..._V)."
+                                       TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Quarter:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="cmbQuarter" Width="120" Margin="0,0,12,0"
+                                          DisplayMemberPath="AUDIT_QUARTER" SelectedValuePath="AUDIT_QUARTER"/>
+                                <Button Content="Create Quarter Table + View" Padding="10,4"
+                                        Click="BtnCreateQuarterObjects_Click"/>
+                            </StackPanel>
                         </StackPanel>
                     </GroupBox>
 
-                    <GroupBox Header="Handheld Terminal Cache" Padding="10" Margin="0,12,0,0">
+                    <GroupBox Header="Add an audit column (ALTER TABLE)" Padding="10" Margin="0,12,0,0">
                         <StackPanel>
-                            <TextBlock Text="Truncate removes all temporary terminal rows but keeps the table."
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Column name:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBox x:Name="txtColumnName" Width="180" Margin="0,0,12,0"/>
+                                <TextBlock Text="Type:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="cmbColumnType" Width="130" SelectedIndex="0" Margin="0,0,12,0">
+                                    <ComboBoxItem Content="VARCHAR2(100)"/>
+                                    <ComboBoxItem Content="NUMBER"/>
+                                    <ComboBoxItem Content="DATE"/>
+                                </ComboBox>
+                                <Button Content="Add Column" Padding="10,4" Click="BtnAddColumn_Click"/>
+                            </StackPanel>
+                            <TextBlock Text="Current columns of QUARTERLY_STOCK_AUDIT:" Foreground="Gray" Margin="0,8,0,4"/>
+                            <DataGrid x:Name="dgAuditColumns" AutoGenerateColumns="False" IsReadOnly="True"
+                                      Height="130" HorizontalAlignment="Left" Width="420">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Column" Binding="{Binding COLUMN_NAME}" Width="*"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding DATA_TYPE}" Width="140"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <GroupBox Header="Handheld Terminal Cache (TRUNCATE TABLE)" Padding="10" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Rows scanned by handheld terminals wait here until they are synced into a count session. Truncate removes all rows but keeps the table."
                                        TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="txtCacheInfo" FontWeight="Bold" Margin="0,0,0,8"/>
                             <Button Content="Clear Cache Table" HorizontalAlignment="Left" Padding="10,4"
                                     Click="BtnClearCache_Click"/>
                         </StackPanel>
                     </GroupBox>
 
-                    <GroupBox Header="Archive and remove an old audit object" Padding="10" Margin="0,12,0,0">
+                    <GroupBox Header="Archive and remove an old audit object (DROP TABLE / DROP VIEW)" Padding="10" Margin="0,12,0,0">
                         <StackPanel>
-                            <TextBlock Text="The selected audit table or view is copied to a timestamped archive table first, then removed."
+                            <TextBlock Text="The selected quarter table or view is copied to an archive table (ARCH_...) first, then removed. Removing a quarter table also removes its summary view."
                                        TextWrapping="Wrap" Margin="0,0,0,8"/>
-                            <TextBlock Text="Only obsolete objects with a QUARTERLY_STOCK_AUDIT_ suffix are listed; the active table and view are protected."
+                            <TextBlock Text="Only quarter objects (QUARTERLY_STOCK_AUDIT_yyyyQn) are listed; the active table and view are protected."
                                        TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,8"/>
                             <DataGrid x:Name="dgAuditObjects" AutoGenerateColumns="False" IsReadOnly="True"
                                       SelectionMode="Single" Height="130" Margin="0,0,0,8">
