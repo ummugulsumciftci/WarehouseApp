@@ -22,5 +22,8 @@
         <TabItem Header="Shipments">
             <views:ShipmentTrackingView/>
         </TabItem>
+        <TabItem Header="Stock Audit">
+            <views:AuditManagementView/>
+        </TabItem>
     </TabControl>
 </Window>
