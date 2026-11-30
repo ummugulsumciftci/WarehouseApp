@@ -25,6 +25,9 @@ public partial class AuditManagementView : UserControl
             LoadProducts();
             LoadAuditRecords();
             LoadAuditObjects();
+            LoadQuarters();
+            LoadAuditColumns();
+            LoadCacheInfo();
         };
     }
 
@@ -341,6 +344,8 @@ public partial class AuditManagementView : UserControl
             btnStartCount.IsEnabled = false;
             btnFinishCount.IsEnabled = true;
             btnSaveCount.IsEnabled = true;
+            btnSimulateScan.IsEnabled = true;
+            btnSyncTerminal.IsEnabled = true;
         }
         catch (Exception ex)
         {
@@ -380,6 +385,7 @@ public partial class AuditManagementView : UserControl
             ResetActiveSession();
             txtCountedQuantity.Clear();
             LoadAuditRecords();
+            LoadQuarters();   // a completed session may add a new quarter to the "Close a quarter" list
         }
         catch (Exception ex)
         {
@@ -395,16 +401,117 @@ public partial class AuditManagementView : UserControl
         btnStartCount.IsEnabled = true;
         btnFinishCount.IsEnabled = false;
         btnSaveCount.IsEnabled = false;
+        btnSimulateScan.IsEnabled = false;
+        btnSyncTerminal.IsEnabled = false;
     }
 
+    // ---------- Functionality 9 (part 1): handheld terminal import ----------
+
+    // A real handheld barcode terminal would upload its scans into HANDHELD_TERMINAL_CACHE.
+    // For the demo we simulate one scan of every product of the session's branch:
+    // the counted quantity is the system quantity minus a random 0-3 (to create small discrepancies).
+    private void BtnSimulateScan_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeBranchId == null) return;
+
+        try
+        {
+            int rows = DatabaseHelper.ExecuteNonQuery(@"
+                INSERT INTO handheld_terminal_cache (cache_id, branch_id, product_id, counted_quantity, captured_at)
+                SELECT seq_handheld_cache.NEXTVAL, s.branch_id, s.product_id,
+                       GREATEST(s.quantity - TRUNC(DBMS_RANDOM.VALUE(0, 4)), 0), SYSDATE
+                FROM stock s
+                WHERE s.branch_id = :branchId",
+                new OracleParameter("branchId", _activeBranchId.Value));
+
+            txtCountStatus.Text = $"Handheld terminal uploaded {rows} scanned row(s) into the cache.";
+            LoadCacheInfo();
+        }
+        catch (Exception ex)
+        {
+            txtCountStatus.Text = "Could not simulate the terminal scan: " + ex.Message;
+        }
+    }
+
+    // Copies the cached scans of this branch into the active count session (INSERT or UPDATE via MERGE),
+    // then offers to clear the cache with TRUNCATE TABLE.
+    private void BtnSyncTerminal_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeSessionId == null) return;
+
+        const string sql = @"
+            MERGE INTO quarterly_stock_audit a
+            USING (
+                SELECT s.session_id, s.audit_quarter, s.branch_id, c.product_id,
+                       NVL(MAX(st.quantity), 0)          AS system_quantity,
+                       SUM(NVL(c.counted_quantity, 0))   AS counted_quantity
+                FROM quarterly_stock_count_sessions s
+                JOIN handheld_terminal_cache c ON c.branch_id = s.branch_id
+                LEFT JOIN stock st ON st.branch_id = s.branch_id AND st.product_id = c.product_id
+                WHERE s.session_id = :sessionId AND s.status = 'IN_PROGRESS'
+                GROUP BY s.session_id, s.audit_quarter, s.branch_id, c.product_id
+            ) v
+            ON (a.session_id = v.session_id AND a.product_id = v.product_id)
+            WHEN MATCHED THEN UPDATE SET
+                a.system_quantity = v.system_quantity,
+                a.counted_quantity = v.counted_quantity,
+                a.counted_at = SYSDATE
+            WHEN NOT MATCHED THEN INSERT
+                (audit_id, session_id, audit_quarter, branch_id, product_id,
+                 system_quantity, counted_quantity, counted_at)
+            VALUES
+                (seq_quarterly_stock_audit.NEXTVAL, v.session_id, v.audit_quarter,
+                 v.branch_id, v.product_id, v.system_quantity, v.counted_quantity, SYSDATE)";
+        try
+        {
+            int rows = DatabaseHelper.ExecuteNonQuery(sql,
+                new OracleParameter("sessionId", _activeSessionId.Value));
+
+            if (rows == 0)
+            {
+                txtCountStatus.Text = "There are no cached terminal rows for this branch. Use 'Simulate Terminal Scan' first.";
+                return;
+            }
+
+            txtCountStatus.Text = $"{rows} product count(s) synced from the handheld terminal into session #{_activeSessionId}.";
+            LoadAuditRecords();
+
+            var answer = MessageBox.Show(
+                "Terminal data was synced. Clear the handheld terminal cache now (TRUNCATE TABLE)?",
+                "Clear Cache", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Yes)
+                TruncateCache();
+        }
+        catch (Exception ex)
+        {
+            txtCountStatus.Text = "Could not sync terminal data: " + ex.Message;
+        }
+    }
+
+    // =====================================================================
+    //  AUDIT ADMIN (DDL) PANEL
+    //  Table/column names can NOT be sent as bind parameters (:name) in DDL,
+    //  so every name that goes into a DDL string is either a fixed constant
+    //  or checked with a strict regular expression first.
+    // =====================================================================
+
+    // Only plain Oracle names: letter first, then letters/digits/_ , max 30 characters
+    private static readonly Regex SafeName = new(@"^[A-Z][A-Z0-9_]{0,29}$");
+
+    // Quarter objects created by "Close a quarter": QUARTERLY_STOCK_AUDIT_2026Q4 and QUARTERLY_STOCK_AUDIT_2026Q4_V
+    private static readonly Regex QuarterObjectName = new(@"^QUARTERLY_STOCK_AUDIT_\d{4}Q[1-4](_V)?$");
+
+    // ---------- Functionality 7 (part 1): base audit objects ----------
     private void BtnCreateAuditObjects_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            EnsureSequence("SEQ_QUARTERLY_STOCK_COUNT", "QUARTERLY_STOCK_COUNT_SESSIONS", "SESSION_ID");
-            EnsureSequence("SEQ_QUARTERLY_STOCK_AUDIT", AuditTable, "AUDIT_ID");
-            EnsureSequence("SEQ_HANDHELD_CACHE", CacheTable, "CACHE_ID");
-            if (!ObjectExists("USER_TABLES", "QUARTERLY_STOCK_COUNT_SESSIONS"))
+            EnsureSequence("SEQ_QUARTERLY_STOCK_COUNT");
+            EnsureSequence("SEQ_QUARTERLY_STOCK_AUDIT");
+            EnsureSequence("SEQ_HANDHELD_CACHE");
+
+            // Count sessions (functionality 6)
+            if (!TableExists("QUARTERLY_STOCK_COUNT_SESSIONS"))
             {
                 DatabaseHelper.ExecuteNonQuery(@"
                     CREATE TABLE quarterly_stock_count_sessions (
@@ -417,7 +524,9 @@ public partial class AuditManagementView : UserControl
                             CHECK (status IN ('IN_PROGRESS', 'COMPLETED'))
                     )");
             }
-            if (!ObjectExists("USER_TABLES", AuditTable))
+
+            // Counted quantities (functionality 6)
+            if (!TableExists(AuditTable))
             {
                 DatabaseHelper.ExecuteNonQuery(@"
                     CREATE TABLE quarterly_stock_audit (
@@ -432,21 +541,9 @@ public partial class AuditManagementView : UserControl
                         CONSTRAINT uq_quarterly_stock_audit UNIQUE (session_id, product_id)
                     )");
             }
-            else if (!ColumnExists(AuditTable, "SESSION_ID"))
-            {
-                DatabaseHelper.ExecuteNonQuery(@"
-                    ALTER TABLE quarterly_stock_audit
-                    ADD (session_id NUMBER REFERENCES quarterly_stock_count_sessions(session_id))");
-            }
 
-            if (!ConstraintExists(AuditTable, "UQ_QUARTERLY_STOCK_AUDIT"))
-            {
-                DatabaseHelper.ExecuteNonQuery(@"
-                    ALTER TABLE quarterly_stock_audit
-                    ADD CONSTRAINT uq_quarterly_stock_audit UNIQUE (session_id, product_id)");
-            }
-
-            if (!ObjectExists("USER_TABLES", CacheTable))
+            // Handheld terminal cache (functionality 9)
+            if (!TableExists(CacheTable))
             {
                 DatabaseHelper.ExecuteNonQuery(@"
                     CREATE TABLE handheld_terminal_cache (
@@ -458,6 +555,8 @@ public partial class AuditManagementView : UserControl
                     )");
             }
 
+            // Summary view over all completed sessions.
+            // If a product was counted in several sessions of the same quarter, only the latest count is used (ROW_NUMBER).
             DatabaseHelper.ExecuteNonQuery(@"
                 CREATE OR REPLACE VIEW quarterly_stock_audit_summary AS
                 SELECT latest.audit_quarter,
@@ -489,6 +588,9 @@ public partial class AuditManagementView : UserControl
             txtAdminStatus.Text = "Audit table, summary view, and handheld cache table are ready.";
             LoadAuditRecords();
             LoadAuditObjects();
+            LoadQuarters();
+            LoadAuditColumns();
+            LoadCacheInfo();
         }
         catch (Exception ex)
         {
@@ -496,72 +598,124 @@ public partial class AuditManagementView : UserControl
         }
     }
 
-    private static void EnsureSequence(string sequenceName, string tableName, string idColumn)
+    // ---------- Functionality 7 (part 2): dedicated table + view for one quarter ----------
+    private void LoadQuarters()
     {
-        if (!Regex.IsMatch(sequenceName, @"^[A-Z][A-Z0-9_]{0,29}$") ||
-            !Regex.IsMatch(tableName, @"^[A-Z][A-Z0-9_]{0,29}$") ||
-            !Regex.IsMatch(idColumn, @"^[A-Z][A-Z0-9_]{0,29}$"))
+        try
         {
-            throw new ArgumentException("Sequence initialization requires fixed Oracle identifiers.");
+            cmbQuarter.ItemsSource = DatabaseHelper.ExecuteQuery(@"
+                SELECT DISTINCT audit_quarter
+                FROM quarterly_stock_count_sessions
+                WHERE status = 'COMPLETED'
+                ORDER BY audit_quarter DESC").DefaultView;
+            if (cmbQuarter.Items.Count > 0) cmbQuarter.SelectedIndex = 0;
+        }
+        catch (OracleException ex) when (ex.Number == 942)
+        {
+            cmbQuarter.ItemsSource = null;   // sessions table not created yet
+        }
+        catch (Exception ex)
+        {
+            txtAdminStatus.Text = "Could not load quarters: " + ex.Message;
+        }
+    }
+
+    private void BtnCreateQuarterObjects_Click(object sender, RoutedEventArgs e)
+    {
+        string quarter = cmbQuarter.SelectedValue?.ToString() ?? "";
+
+        // '2026-Q4' -> suffix '2026Q4'. The value comes from the database, but we still validate it,
+        // because it is pasted into the DDL text.
+        if (!Regex.IsMatch(quarter, @"^\d{4}-Q[1-4]$"))
+        {
+            MessageBox.Show("Select a quarter first. Quarters appear here after a count session is finished.",
+                "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
         }
 
-        DataTable result = DatabaseHelper.ExecuteQuery(
-            "SELECT COUNT(*) AS object_count FROM user_sequences WHERE sequence_name = :name",
-            new OracleParameter("name", sequenceName));
-        if (Convert.ToInt32(result.Rows[0]["OBJECT_COUNT"]) > 0) return;
+        string suffix = quarter.Replace("-", "");               // 2026Q4
+        string tableName = $"{AuditTable}_{suffix}";             // QUARTERLY_STOCK_AUDIT_2026Q4
+        string viewName = $"{tableName}_V";                      // QUARTERLY_STOCK_AUDIT_2026Q4_V
 
-        long startWith = 1;
-        if (ObjectExists("USER_TABLES", tableName))
+        try
         {
-            DataTable maxId = DatabaseHelper.ExecuteQuery(
-                $"SELECT NVL(MAX({idColumn}), 0) + 1 AS next_id FROM {tableName}");
-            startWith = Convert.ToInt64(maxId.Rows[0]["NEXT_ID"]);
+            if (TableExists(tableName))
+            {
+                txtAdminStatus.Text = $"{tableName} already exists. Archive and remove it first if you want to recreate it.";
+                return;
+            }
+
+            // 1) CREATE TABLE ... AS SELECT: copy the completed counts of this quarter into their own table
+            DatabaseHelper.ExecuteNonQuery($@"
+                CREATE TABLE {tableName} AS
+                SELECT a.audit_id, a.session_id, a.branch_id, a.product_id,
+                       a.system_quantity, a.counted_quantity,
+                       a.counted_quantity - a.system_quantity AS discrepancy,
+                       a.counted_at
+                FROM quarterly_stock_audit a
+                JOIN quarterly_stock_count_sessions s ON s.session_id = a.session_id
+                WHERE s.status = 'COMPLETED' AND a.audit_quarter = '{quarter}'");
+
+            try
+            {
+                // 2) CREATE VIEW: per-branch summary of that quarter table
+                DatabaseHelper.ExecuteNonQuery($@"
+                    CREATE VIEW {viewName} AS
+                    SELECT b.branch_name,
+                           COUNT(*)                  AS items_counted,
+                           SUM(q.system_quantity)    AS system_total,
+                           SUM(q.counted_quantity)   AS counted_total,
+                           SUM(q.discrepancy)        AS net_discrepancy
+                    FROM {tableName} q
+                    JOIN branches b ON b.branch_id = q.branch_id
+                    GROUP BY b.branch_name");
+            }
+            catch
+            {
+                // DDL cannot be rolled back (Oracle commits it immediately),
+                // so if the view fails we undo step 1 by hand.
+                DatabaseHelper.ExecuteNonQuery($"DROP TABLE {tableName}");
+                throw;
+            }
+
+            txtAdminStatus.Text = $"Created table {tableName} and view {viewName}.";
+            LoadAuditObjects();
         }
-
-        DatabaseHelper.ExecuteNonQuery(
-            $"CREATE SEQUENCE {sequenceName} START WITH {startWith} INCREMENT BY 1");
+        catch (Exception ex)
+        {
+            txtAdminStatus.Text = "Could not create the quarter table and view: " + ex.Message;
+        }
     }
 
-    private static bool ObjectExists(string dictionaryView, string objectName)
+    // ---------- Functionality 8: ALTER TABLE ADD ----------
+    private void LoadAuditColumns()
     {
-        if (dictionaryView != "USER_TABLES")
-            throw new ArgumentException("Unsupported Oracle dictionary view.", nameof(dictionaryView));
-
-        DataTable result = DatabaseHelper.ExecuteQuery(
-            $"SELECT COUNT(*) AS object_count FROM {dictionaryView} WHERE table_name = :name",
-            new OracleParameter("name", objectName));
-        return Convert.ToInt32(result.Rows[0]["OBJECT_COUNT"]) > 0;
-    }
-
-    private static bool ColumnExists(string tableName, string columnName)
-    {
-        DataTable result = DatabaseHelper.ExecuteQuery(@"
-            SELECT COUNT(*) AS column_count FROM user_tab_columns
-            WHERE table_name = :tableName AND column_name = :columnName",
-            new OracleParameter("tableName", tableName),
-            new OracleParameter("columnName", columnName));
-        return Convert.ToInt32(result.Rows[0]["COLUMN_COUNT"]) > 0;
-    }
-
-    private static bool ConstraintExists(string tableName, string constraintName)
-    {
-        DataTable result = DatabaseHelper.ExecuteQuery(
-            "SELECT COUNT(*) AS constraint_count FROM user_constraints WHERE table_name = :tableName AND constraint_name = :constraintName",
-            new OracleParameter("tableName", tableName),
-            new OracleParameter("constraintName", constraintName));
-        return Convert.ToInt32(result.Rows[0]["CONSTRAINT_COUNT"]) > 0;
+        try
+        {
+            dgAuditColumns.ItemsSource = DatabaseHelper.ExecuteQuery(@"
+                SELECT column_name, data_type
+                FROM user_tab_columns
+                WHERE table_name = :tableName
+                ORDER BY column_id",
+                new OracleParameter("tableName", AuditTable)).DefaultView;
+        }
+        catch (Exception ex)
+        {
+            txtAdminStatus.Text = "Could not load audit columns: " + ex.Message;
+        }
     }
 
     private void BtnAddColumn_Click(object sender, RoutedEventArgs e)
     {
         string columnName = txtColumnName.Text.Trim().ToUpperInvariant();
-        if (!Regex.IsMatch(columnName, @"^[A-Z][A-Z0-9_]{0,29}$"))
+        if (!SafeName.IsMatch(columnName))
         {
             MessageBox.Show("Use a simple Oracle column name: letters, numbers, and underscores; start with a letter.",
                 "Invalid Column Name", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
+        // The type comes only from the fixed list in the ComboBox (never typed by the user)
         if (cmbColumnType.SelectedItem is not ComboBoxItem selectedType || selectedType.Content is not string type)
         {
             txtAdminStatus.Text = "Select a supported column type.";
@@ -570,25 +724,41 @@ public partial class AuditManagementView : UserControl
 
         try
         {
-            DataTable exists = DatabaseHelper.ExecuteQuery(@"
-                SELECT COUNT(*) AS column_count FROM user_tab_columns
-                WHERE table_name = :tableName AND column_name = :columnName",
-                new OracleParameter("tableName", AuditTable),
-                new OracleParameter("columnName", columnName));
-            if (Convert.ToInt32(exists.Rows[0]["COLUMN_COUNT"]) > 0)
+            if (!TableExists(AuditTable))
+            {
+                txtAdminStatus.Text = "Create the audit objects first.";
+                return;
+            }
+            if (ColumnExists(AuditTable, columnName))
             {
                 txtAdminStatus.Text = $"Column {columnName} already exists.";
                 return;
             }
 
-            DatabaseHelper.ExecuteNonQuery(
-                $"ALTER TABLE {AuditTable} ADD ({columnName} {type})");
+            DatabaseHelper.ExecuteNonQuery($"ALTER TABLE {AuditTable} ADD ({columnName} {type})");
             txtAdminStatus.Text = $"Column {columnName} ({type}) added to the audit table.";
             txtColumnName.Clear();
+            LoadAuditColumns();
         }
         catch (Exception ex)
         {
-            txtAdminStatus.Text = "Could not add column. Create the audit table first. Details: " + ex.Message;
+            // e.g. ORA-00904 when the name is an Oracle reserved word such as DATE or LEVEL
+            txtAdminStatus.Text = "Could not add column: " + ex.Message;
+        }
+    }
+
+    // ---------- Functionality 9 (part 2): TRUNCATE TABLE ----------
+    private void LoadCacheInfo()
+    {
+        try
+        {
+            DataTable result = DatabaseHelper.ExecuteQuery(
+                "SELECT COUNT(*) AS row_count FROM handheld_terminal_cache");
+            txtCacheInfo.Text = $"Rows waiting in the cache: {result.Rows[0]["ROW_COUNT"]}";
+        }
+        catch (Exception)
+        {
+            txtCacheInfo.Text = "Cache table is not created yet.";
         }
     }
 
@@ -599,10 +769,19 @@ public partial class AuditManagementView : UserControl
             "Clear Handheld Cache", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
 
+        TruncateCache();
+    }
+
+    // TRUNCATE instead of DELETE: it empties the whole table at once, is much faster,
+    // and cannot be rolled back (it is DDL). The table itself stays.
+    private void TruncateCache()
+    {
         try
         {
             DatabaseHelper.ExecuteNonQuery($"TRUNCATE TABLE {CacheTable}");
             txtAdminStatus.Text = "Handheld terminal cache cleared. The table remains available.";
+            txtCountStatus.Text = "Handheld terminal cache cleared (TRUNCATE TABLE).";
+            LoadCacheInfo();
         }
         catch (Exception ex)
         {
@@ -610,6 +789,7 @@ public partial class AuditManagementView : UserControl
         }
     }
 
+    // ---------- Functionality 10: archive, then DROP TABLE / DROP VIEW ----------
     private void LoadAuditObjects()
     {
         try
@@ -618,9 +798,8 @@ public partial class AuditManagementView : UserControl
                 SELECT object_name, object_type
                 FROM user_objects
                 WHERE object_type IN ('TABLE', 'VIEW')
-                  AND SUBSTR(object_name, 1, LENGTH('QUARTERLY_STOCK_AUDIT_')) = 'QUARTERLY_STOCK_AUDIT_'
-                  AND object_name NOT IN ('QUARTERLY_STOCK_AUDIT', 'QUARTERLY_STOCK_AUDIT_SUMMARY')
-                ORDER BY object_type, object_name").DefaultView;
+                  AND REGEXP_LIKE(object_name, '^QUARTERLY_STOCK_AUDIT_[0-9]{4}Q[1-4](_V)?$')
+                ORDER BY object_name, object_type").DefaultView;
         }
         catch (Exception ex)
         {
@@ -641,43 +820,92 @@ public partial class AuditManagementView : UserControl
 
         string objectName = row["OBJECT_NAME"].ToString() ?? "";
         string objectType = row["OBJECT_TYPE"].ToString() ?? "";
-        if (!Regex.IsMatch(objectName, @"^QUARTERLY_STOCK_AUDIT_[A-Z0-9_]{1,8}$") ||
-            objectType is not ("TABLE" or "VIEW"))
+
+        // Safety check: only quarter objects can ever reach the DROP statement
+        if (!QuarterObjectName.IsMatch(objectName) || objectType is not ("TABLE" or "VIEW"))
         {
             txtAdminStatus.Text = "The selected object is outside the allowed audit-object set.";
             return;
         }
 
-        if (objectName is "QUARTERLY_STOCK_AUDIT" or "QUARTERLY_STOCK_AUDIT_SUMMARY")
-        {
-            txtAdminStatus.Text = "The active audit table and summary view are protected. Select an obsolete audit object instead.";
-            return;
-        }
+        // QUARTERLY_STOCK_AUDIT_2026Q4   -> ARCH_2026Q4_261130234512
+        // QUARTERLY_STOCK_AUDIT_2026Q4_V -> ARCH_2026Q4_V_261130234512
+        string suffix = objectName.Substring("QUARTERLY_STOCK_AUDIT_".Length);
+        string archiveName = $"ARCH_{suffix}_{DateTime.Now:yyMMddHHmmss}";
 
-        string archiveName = "ARCH_" + objectName[..Math.Min(objectName.Length, 6)] +
-                             (objectType == "TABLE" ? "T" : "V") + DateTime.Now.ToString("yyMMddHHmmss") +
-                             Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        // A quarter table's view depends on it, so the view is removed together with the table
+        string viewOfTable = objectName + "_V";
+        bool alsoDropView = objectType == "TABLE" && ViewExists(viewOfTable);
+
         var answer = MessageBox.Show(
-            $"A data snapshot will be created as {archiveName}, then {objectType} {objectName} will be removed. Continue?",
+            $"A data snapshot will be saved as {archiveName}, then {objectType} {objectName} will be removed." +
+            (alsoDropView ? $"\nIts summary view {viewOfTable} will be removed too." : "") +
+            "\n\nContinue?",
             "Archive and Remove Audit Object", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
 
         bool archiveCreated = false;
         try
         {
+            // 1) Archive: copy the data into a new table (CREATE TABLE ... AS SELECT)
             DatabaseHelper.ExecuteNonQuery($"CREATE TABLE {archiveName} AS SELECT * FROM {objectName}");
             archiveCreated = true;
+
+            // 2) Remove: DROP VIEW / DROP TABLE
+            if (alsoDropView)
+                DatabaseHelper.ExecuteNonQuery($"DROP VIEW {viewOfTable}");
             DatabaseHelper.ExecuteNonQuery($"DROP {objectType} {objectName}");
-            txtAdminStatus.Text = $"Archived {objectName} as {archiveName} and removed the original {objectType.ToLowerInvariant()}.";
+
+            txtAdminStatus.Text = $"Archived {objectName} as {archiveName} and removed the original {objectType.ToLowerInvariant()}" +
+                                  (alsoDropView ? $" and its view {viewOfTable}." : ".");
             LoadAuditObjects();
-            LoadAuditRecords();
         }
         catch (Exception ex)
         {
             txtAdminStatus.Text = archiveCreated
-                ? $"Archive {archiveName} was created, but {objectType.ToLowerInvariant()} {objectName} could not be removed. The original is still available. Details: {ex.Message}"
-                : $"Could not archive {objectName}; the original object was not removed. Details: {ex.Message}";
+                ? $"Archive {archiveName} was created, but {objectName} could not be removed. Details: {ex.Message}"
+                : $"Could not archive {objectName}; nothing was removed. Details: {ex.Message}";
             LoadAuditObjects();
         }
+    }
+
+    // ---------- Small helpers (data dictionary lookups) ----------
+
+    private static void EnsureSequence(string sequenceName)
+    {
+        if (!SafeName.IsMatch(sequenceName))
+            throw new ArgumentException("Invalid sequence name.");
+
+        DataTable result = DatabaseHelper.ExecuteQuery(
+            "SELECT COUNT(*) AS object_count FROM user_sequences WHERE sequence_name = :name",
+            new OracleParameter("name", sequenceName));
+        if (Convert.ToInt32(result.Rows[0]["OBJECT_COUNT"]) == 0)
+            DatabaseHelper.ExecuteNonQuery($"CREATE SEQUENCE {sequenceName} START WITH 1 INCREMENT BY 1");
+    }
+
+    private static bool TableExists(string tableName)
+    {
+        DataTable result = DatabaseHelper.ExecuteQuery(
+            "SELECT COUNT(*) AS object_count FROM user_tables WHERE table_name = :name",
+            new OracleParameter("name", tableName));
+        return Convert.ToInt32(result.Rows[0]["OBJECT_COUNT"]) > 0;
+    }
+
+    private static bool ViewExists(string viewName)
+    {
+        DataTable result = DatabaseHelper.ExecuteQuery(
+            "SELECT COUNT(*) AS object_count FROM user_views WHERE view_name = :name",
+            new OracleParameter("name", viewName));
+        return Convert.ToInt32(result.Rows[0]["OBJECT_COUNT"]) > 0;
+    }
+
+    private static bool ColumnExists(string tableName, string columnName)
+    {
+        DataTable result = DatabaseHelper.ExecuteQuery(@"
+            SELECT COUNT(*) AS column_count FROM user_tab_columns
+            WHERE table_name = :tableName AND column_name = :columnName",
+            new OracleParameter("tableName", tableName),
+            new OracleParameter("columnName", columnName));
+        return Convert.ToInt32(result.Rows[0]["COLUMN_COUNT"]) > 0;
     }
 }
