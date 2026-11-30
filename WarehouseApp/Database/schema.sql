@@ -1,4 +1,4 @@
-﻿-- Multi-Branch Warehouse Inventory System - Database Schema
+-- Multi-Branch Warehouse Inventory System - Database Schema
 -- Run as user WAREHOUSE on FREEPDB1
 
 CREATE SEQUENCE seq_branches START WITH 1 INCREMENT BY 1;
@@ -56,6 +56,9 @@ CREATE TABLE shipments (
     shipped_date   DATE DEFAULT SYSDATE,
     delivered_date DATE
 );
+
+-- Module 2 (Audit Admin panel) creates tables and views from the application (DDL).
+-- If needed, run once as SYSTEM:  GRANT CREATE TABLE, CREATE VIEW, CREATE SEQUENCE TO warehouse;
 
 -- Temporary rows imported from handheld stock-count terminals.
 CREATE TABLE handheld_terminal_cache (
