@@ -1,4 +1,4 @@
-﻿-- Multi-Branch Warehouse Inventory System - Database Schema
+-- Multi-Branch Warehouse Inventory System - Database Schema
 -- Run as user WAREHOUSE on FREEPDB1
 
 CREATE SEQUENCE seq_branches START WITH 1 INCREMENT BY 1;
@@ -6,6 +6,7 @@ CREATE SEQUENCE seq_suppliers START WITH 1 INCREMENT BY 1;
 CREATE SEQUENCE seq_products START WITH 1 INCREMENT BY 1;
 CREATE SEQUENCE seq_transfer_requests START WITH 1 INCREMENT BY 1;
 CREATE SEQUENCE seq_shipments START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE seq_handheld_cache START WITH 1 INCREMENT BY 1;
 
 CREATE TABLE branches (
     branch_id    NUMBER PRIMARY KEY,
@@ -54,6 +55,18 @@ CREATE TABLE shipments (
     status         VARCHAR2(20) DEFAULT 'Prepared' CHECK (status IN ('Prepared','In Transit','Delivered','Cancelled')),
     shipped_date   DATE DEFAULT SYSDATE,
     delivered_date DATE
+);
+
+-- Module 2 (Audit Admin panel) creates tables and views from the application (DDL).
+-- If needed, run once as SYSTEM:  GRANT CREATE TABLE, CREATE VIEW, CREATE SEQUENCE TO warehouse;
+
+-- Temporary rows imported from handheld stock-count terminals.
+CREATE TABLE handheld_terminal_cache (
+    cache_id         NUMBER PRIMARY KEY,
+    branch_id        NUMBER REFERENCES branches(branch_id),
+    product_id       NUMBER REFERENCES products(product_id),
+    counted_quantity NUMBER,
+    captured_at      DATE DEFAULT SYSDATE NOT NULL
 );
 
 -- Sample data

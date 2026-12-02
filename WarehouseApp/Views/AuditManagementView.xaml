@@ -1,0 +1,193 @@
+<UserControl x:Class="WarehouseApp.Views.AuditManagementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <TabControl Margin="10">
+        <TabItem Header="Stock Count">
+            <Grid Margin="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <GroupBox Header="Record physical count" Padding="10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="100"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Text="Branch:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                        <ComboBox x:Name="cmbAuditBranch" Grid.Column="1" Margin="0,0,14,6"
+                                  DisplayMemberPath="BRANCH_NAME" SelectedValuePath="BRANCH_ID"
+                                  SelectionChanged="CountSelection_Changed"/>
+
+                        <TextBlock Text="Product:" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                        <ComboBox x:Name="cmbAuditProduct" Grid.Column="3" Margin="0,0,14,6"
+                                  DisplayMemberPath="PRODUCT_NAME" SelectedValuePath="PRODUCT_ID"
+                                  SelectionChanged="CountSelection_Changed"/>
+
+                        <TextBlock Text="Counted:" Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                        <TextBox x:Name="txtCountedQuantity" Grid.Column="5" Margin="0,0,12,6"/>
+
+                        <TextBlock x:Name="txtSystemQuantity" Grid.Row="1" Grid.Column="1"
+                                   Foreground="Gray" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="txtCountStatus" Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="4"
+                                   Foreground="DarkSlateGray" VerticalAlignment="Center" TextWrapping="Wrap"/>
+
+                        <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="6"
+                                    Orientation="Horizontal" Margin="0,5,0,0">
+                            <Button x:Name="btnStartCount" Content="Start Stock Count" Padding="10,4"
+                                    Margin="0,0,8,0" Click="BtnStartCount_Click"/>
+                            <Button x:Name="btnFinishCount" Content="Finish Session" Padding="10,4"
+                                    Margin="0,0,8,0" IsEnabled="False" Click="BtnFinishCount_Click"/>
+                            <Button x:Name="btnSaveCount" Content="Save Count" Padding="12,4"
+                                    Margin="0,0,20,0" IsEnabled="False" Click="BtnSaveCount_Click"/>
+                            <Button x:Name="btnSimulateScan" Content="Simulate Terminal Scan" Padding="10,4"
+                                    Margin="0,0,8,0" IsEnabled="False" Click="BtnSimulateScan_Click"/>
+                            <Button x:Name="btnSyncTerminal" Content="Sync Terminal Data" Padding="10,4"
+                                    IsEnabled="False" Click="BtnSyncTerminal_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </GroupBox>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10,0,5">
+                    <TextBlock Text="Quarterly audit records" FontWeight="Bold" FontSize="14"
+                               VerticalAlignment="Center" Margin="0,0,15,0"/>
+                    <Button Content="Refresh" Padding="10,3" Click="BtnRefresh_Click"/>
+                </StackPanel>
+
+                <TabControl Grid.Row="2">
+                    <TabItem Header="Count Entries">
+                        <DataGrid x:Name="dgAuditRecords" AutoGenerateColumns="False"
+                                  IsReadOnly="True" SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Quarter" Binding="{Binding AUDIT_QUARTER}" Width="90"/>
+                                <DataGridTextColumn Header="Session" Binding="{Binding SESSION_ID}" Width="80"/>
+                                <DataGridTextColumn Header="Branch" Binding="{Binding BRANCH_NAME}" Width="*"/>
+                                <DataGridTextColumn Header="Product" Binding="{Binding PRODUCT_NAME}" Width="*"/>
+                                <DataGridTextColumn Header="System Qty" Binding="{Binding SYSTEM_QUANTITY}" Width="90"/>
+                                <DataGridTextColumn Header="Counted Qty" Binding="{Binding COUNTED_QUANTITY}" Width="90"/>
+                                <DataGridTextColumn Header="Difference" Binding="{Binding DISCREPANCY}" Width="90"/>
+                                <DataGridTextColumn Header="Counted At"
+                                                    Binding="{Binding COUNTED_AT, StringFormat={}{0:dd.MM.yyyy HH:mm}}" Width="140"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+                    <TabItem Header="Quarterly Summary">
+                        <DataGrid x:Name="dgAuditSummary" AutoGenerateColumns="False"
+                                  IsReadOnly="True" SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Quarter" Binding="{Binding AUDIT_QUARTER}" Width="90"/>
+                                <DataGridTextColumn Header="Branch" Binding="{Binding BRANCH_NAME}" Width="*"/>
+                                <DataGridTextColumn Header="Items Counted" Binding="{Binding ITEMS_COUNTED}" Width="100"/>
+                                <DataGridTextColumn Header="System Total" Binding="{Binding SYSTEM_QUANTITY_TOTAL}" Width="100"/>
+                                <DataGridTextColumn Header="Counted Total" Binding="{Binding COUNTED_QUANTITY_TOTAL}" Width="100"/>
+                                <DataGridTextColumn Header="Net Difference" Binding="{Binding NET_DISCREPANCY}" Width="105"/>
+                                <DataGridTextColumn Header="Total Variance" Binding="{Binding TOTAL_VARIANCE}" Width="105"/>
+                                <DataGridTextColumn Header="Items with Difference"
+                                                    Binding="{Binding ITEMS_WITH_DISCREPANCY}" Width="135"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </TabItem>
+
+        <TabItem Header="Audit Admin (DDL)">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="12">
+                    <TextBlock Text="Quarterly Audit Maintenance" FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
+                    <TextBlock Text="Create the audit table, summary view, and handheld cache table before recording counts."
+                               TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <Button Content="Create / Update Audit Objects" HorizontalAlignment="Left" Padding="12,5"
+                            Click="BtnCreateAuditObjects_Click"/>
+
+                    <GroupBox Header="Close a quarter: dedicated audit table + summary view (CREATE TABLE / CREATE VIEW)"
+                              Padding="10" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Copies the completed counts of one quarter into its own table (e.g. QUARTERLY_STOCK_AUDIT_2026Q4) and creates a per-branch summary view for it (..._V)."
+                                       TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Quarter:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="cmbQuarter" Width="120" Margin="0,0,12,0"
+                                          DisplayMemberPath="AUDIT_QUARTER" SelectedValuePath="AUDIT_QUARTER"/>
+                                <Button Content="Create Quarter Table + View" Padding="10,4"
+                                        Click="BtnCreateQuarterObjects_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <GroupBox Header="Add an audit column (ALTER TABLE)" Padding="10" Margin="0,12,0,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Column name:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBox x:Name="txtColumnName" Width="180" Margin="0,0,12,0"/>
+                                <TextBlock Text="Type:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="cmbColumnType" Width="130" SelectedIndex="0" Margin="0,0,12,0">
+                                    <ComboBoxItem Content="VARCHAR2(100)"/>
+                                    <ComboBoxItem Content="NUMBER"/>
+                                    <ComboBoxItem Content="DATE"/>
+                                </ComboBox>
+                                <Button Content="Add Column" Padding="10,4" Click="BtnAddColumn_Click"/>
+                            </StackPanel>
+                            <TextBlock Text="Current columns of QUARTERLY_STOCK_AUDIT:" Foreground="Gray" Margin="0,8,0,4"/>
+                            <DataGrid x:Name="dgAuditColumns" AutoGenerateColumns="False" IsReadOnly="True"
+                                      Height="130" HorizontalAlignment="Left" Width="420">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Column" Binding="{Binding COLUMN_NAME}" Width="*"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding DATA_TYPE}" Width="140"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <GroupBox Header="Handheld Terminal Cache (TRUNCATE TABLE)" Padding="10" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Rows scanned by handheld terminals wait here until they are synced into a count session. Truncate removes all rows but keeps the table."
+                                       TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="txtCacheInfo" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <Button Content="Clear Cache Table" HorizontalAlignment="Left" Padding="10,4"
+                                    Click="BtnClearCache_Click"/>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <GroupBox Header="Archive and remove an old audit object (DROP TABLE / DROP VIEW)" Padding="10" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="The selected quarter table or view is copied to an archive table (ARCH_...) first, then removed. Removing a quarter table also removes its summary view."
+                                       TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <TextBlock Text="Only quarter objects (QUARTERLY_STOCK_AUDIT_yyyyQn) are listed; the active table and view are protected."
+                                       TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,8"/>
+                            <DataGrid x:Name="dgAuditObjects" AutoGenerateColumns="False" IsReadOnly="True"
+                                      SelectionMode="Single" Height="130" Margin="0,0,0,8">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Object" Binding="{Binding OBJECT_NAME}" Width="*"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding OBJECT_TYPE}" Width="100"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Refresh Objects" Padding="10,4" Margin="0,0,8,0"
+                                        Click="BtnRefreshObjects_Click"/>
+                                <Button Content="Archive &amp; Remove Selected" Padding="10,4"
+                                        Click="BtnArchiveAndRemove_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <TextBlock x:Name="txtAdminStatus" Margin="0,12,0,0" Foreground="DarkSlateGray"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+    </TabControl>
+</UserControl>
