@@ -1,0 +1,106 @@
+<UserControl x:Class="WarehouseApp.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Functionality 13: manager dashboard and monthly stock / count reports -->
+    <UserControl.Resources>
+        <Style x:Key="Tile" TargetType="Border">
+            <Setter Property="BorderBrush" Value="#CCCCCC"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="MinWidth" Value="130"/>
+        </Style>
+        <Style x:Key="TileValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="10">
+
+            <!-- KPI tiles -->
+            <DockPanel Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Content="Refresh" Padding="14,4" VerticalAlignment="Top"
+                        Click="BtnRefresh_Click"/>
+                <WrapPanel>
+                    <Border Style="{StaticResource Tile}"><StackPanel>
+                        <TextBlock Text="Branches" Foreground="Gray"/>
+                        <TextBlock x:Name="kpiBranches" Style="{StaticResource TileValue}" Text="-"/>
+                    </StackPanel></Border>
+                    <Border Style="{StaticResource Tile}"><StackPanel>
+                        <TextBlock Text="Products" Foreground="Gray"/>
+                        <TextBlock x:Name="kpiProducts" Style="{StaticResource TileValue}" Text="-"/>
+                    </StackPanel></Border>
+                    <Border Style="{StaticResource Tile}"><StackPanel>
+                        <TextBlock Text="Units in stock" Foreground="Gray"/>
+                        <TextBlock x:Name="kpiUnits" Style="{StaticResource TileValue}" Text="-"/>
+                    </StackPanel></Border>
+                    <Border Style="{StaticResource Tile}"><StackPanel>
+                        <TextBlock Text="Stock value" Foreground="Gray"/>
+                        <TextBlock x:Name="kpiValue" Style="{StaticResource TileValue}" Text="-"/>
+                    </StackPanel></Border>
+                    <Border Style="{StaticResource Tile}"><StackPanel>
+                        <TextBlock Text="Pending transfers" Foreground="Gray"/>
+                        <TextBlock x:Name="kpiPending" Style="{StaticResource TileValue}" Text="-"/>
+                    </StackPanel></Border>
+                    <Border Style="{StaticResource Tile}"><StackPanel>
+                        <TextBlock Text="Open shipments" Foreground="Gray"/>
+                        <TextBlock x:Name="kpiShipments" Style="{StaticResource TileValue}" Text="-"/>
+                    </StackPanel></Border>
+                    <Border Style="{StaticResource Tile}"><StackPanel>
+                        <TextBlock Text="Count accuracy" Foreground="Gray"/>
+                        <TextBlock x:Name="kpiAccuracy" Style="{StaticResource TileValue}" Text="-"/>
+                    </StackPanel></Border>
+                </WrapPanel>
+            </DockPanel>
+
+            <!-- Stock by branch -->
+            <TextBlock Text="Stock by branch" FontWeight="Bold" Margin="0,0,0,4"/>
+            <DataGrid x:Name="dgStockByBranch" AutoGenerateColumns="False" IsReadOnly="True" Height="130">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Branch" Binding="{Binding BRANCH_NAME}" Width="*"/>
+                    <DataGridTextColumn Header="Product Types" Binding="{Binding PRODUCT_TYPES}"/>
+                    <DataGridTextColumn Header="Total Units" Binding="{Binding TOTAL_UNITS}"/>
+                    <DataGridTextColumn Header="Stock Value" Binding="{Binding STOCK_VALUE, StringFormat=N2}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Monthly count report -->
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,4">
+                <TextBlock Text="Monthly stock count report" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBlock Text="   only rows with at least" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBox x:Name="txtMinItems" Width="45" Text="1" Margin="0,0,6,0"/>
+                <TextBlock Text="counted items" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Button Content="Apply" Padding="10,2" Click="BtnRefresh_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="txtCountInfo" Foreground="Gray" Margin="0,0,0,4"/>
+            <DataGrid x:Name="dgMonthlyCounts" AutoGenerateColumns="False" IsReadOnly="True" Height="150">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Month" Binding="{Binding REPORT_MONTH}"/>
+                    <DataGridTextColumn Header="Branch" Binding="{Binding BRANCH_NAME}" Width="*"/>
+                    <DataGridTextColumn Header="Sessions" Binding="{Binding SESSIONS}"/>
+                    <DataGridTextColumn Header="Items Counted" Binding="{Binding ITEMS_COUNTED}"/>
+                    <DataGridTextColumn Header="Items With Difference" Binding="{Binding ITEMS_WITH_DIFFERENCE}"/>
+                    <DataGridTextColumn Header="Net Difference" Binding="{Binding NET_DIFFERENCE}"/>
+                    <DataGridTextColumn Header="Accuracy %" Binding="{Binding ACCURACY_PCT}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Monthly stock movement (transfer) report -->
+            <TextBlock Text="Monthly stock movement report (transfers)" FontWeight="Bold" Margin="0,14,0,4"/>
+            <DataGrid x:Name="dgMonthlyTransfers" AutoGenerateColumns="False" IsReadOnly="True" Height="130">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Month" Binding="{Binding REPORT_MONTH}"/>
+                    <DataGridTextColumn Header="Requests" Binding="{Binding REQUESTS}"/>
+                    <DataGridTextColumn Header="Completed" Binding="{Binding COMPLETED}"/>
+                    <DataGridTextColumn Header="Rejected" Binding="{Binding REJECTED}"/>
+                    <DataGridTextColumn Header="Pending" Binding="{Binding PENDING}"/>
+                    <DataGridTextColumn Header="Units Moved" Binding="{Binding UNITS_MOVED}"/>
+                    <DataGridTextColumn Header="Value Moved" Binding="{Binding VALUE_MOVED, StringFormat=N2}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
