@@ -11,7 +11,7 @@ public partial class ShipmentTrackingView : UserControl
     public ShipmentTrackingView()
     {
         InitializeComponent();
-        Loaded += (_, _) => LoadShipments();
+        Loaded += (_, _) => { LoadShipments(); ApplyRole(); };
     }
 
     private string SelectedStatusFilter =>
@@ -152,5 +152,13 @@ public partial class ShipmentTrackingView : UserControl
         {
             MessageBox.Show("Could not delete records: " + ex.Message);
         }
+    }
+
+    // Only admins can cancel shipments or delete records
+    private void ApplyRole()
+    {
+        var v = Session.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+        btnCancel.Visibility = v;
+        btnDeleteCancelled.Visibility = v;
     }
 }

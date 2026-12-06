@@ -21,6 +21,9 @@ public partial class AuditManagementView : UserControl
         InitializeComponent();
         Loaded += (_, _) =>
         {
+            // Role-based access: only admins can see the DDL admin panel
+            tabAuditAdmin.Visibility = Session.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+
             LoadBranches();
             LoadProducts();
             LoadAuditRecords();

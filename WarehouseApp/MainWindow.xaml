@@ -3,33 +3,42 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:WarehouseApp.Views"
         Title="Multi-Branch Warehouse Inventory System" Height="600" Width="1000">
-    <TabControl>
-        <TabItem Header="Stock Search">
-            <views:StockSearchView/>
-        </TabItem>
-        <TabItem Header="Branches">
-            <views:BranchManagementView/>
-        </TabItem>
-        <TabItem Header="Products">
-            <views:ProductManagementView/>
-        </TabItem>
-        <TabItem Header="Suppliers">
-            <views:SupplierManagementView/>
-        </TabItem>
-        <TabItem Header="Transfers">
-            <views:TransferRequestView/>
-        </TabItem>
-        <TabItem Header="Shipments">
-            <views:ShipmentTrackingView/>
-        </TabItem>
-        <TabItem Header="Stock Audit">
-            <views:AuditManagementView/>
-        </TabItem>
-        <TabItem Header="Shrinkage Analysis">
-            <views:ShrinkageAnalysisView/>
-        </TabItem>
-        <TabItem Header="Dashboard">
-            <views:DashboardView/>
-        </TabItem>
-    </TabControl>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#EEF2F7" Padding="10,6">
+            <DockPanel>
+                <Button Content="Logout" DockPanel.Dock="Right" Padding="12,2" Click="BtnLogout_Click"/>
+                <TextBlock x:Name="txtCurrentUser" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="mainTabs">
+            <TabItem Header="Stock Search">
+                <views:StockSearchView/>
+            </TabItem>
+            <TabItem Header="Branches">
+                <views:BranchManagementView/>
+            </TabItem>
+            <TabItem Header="Products">
+                <views:ProductManagementView/>
+            </TabItem>
+            <TabItem Header="Suppliers">
+                <views:SupplierManagementView/>
+            </TabItem>
+            <TabItem Header="Transfers">
+                <views:TransferRequestView/>
+            </TabItem>
+            <TabItem Header="Shipments">
+                <views:ShipmentTrackingView/>
+            </TabItem>
+            <TabItem Header="Stock Audit">
+                <views:AuditManagementView/>
+            </TabItem>
+            <TabItem Header="Shrinkage Analysis">
+                <views:ShrinkageAnalysisView/>
+            </TabItem>
+            <TabItem Header="Dashboard">
+                <views:DashboardView/>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>

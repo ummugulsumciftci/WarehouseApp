@@ -1,24 +1,37 @@
-﻿using System.Text;
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using WarehouseApp.Data;
 
-namespace WarehouseApp
+namespace WarehouseApp;
+
+public partial class MainWindow : Window
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
-    public partial class MainWindow : Window
+    // The only tabs a regular USER can see. Every other tab is admin-only.
+    private static readonly string[] UserTabs =
+        { "Stock Search", "Transfers", "Shipments", "Stock Audit" };
+
+    public MainWindow()
     {
-        public MainWindow()
+        InitializeComponent();
+        txtCurrentUser.Text = $"Logged in as: {Session.FullName} ({Session.Username})  |  Role: {Session.Role}";
+        ApplyRolePermissions();
+    }
+
+    private void ApplyRolePermissions()
+    {
+        if (Session.IsAdmin) return;
+
+        foreach (TabItem tab in mainTabs.Items)
         {
-            InitializeComponent();
+            if (!UserTabs.Contains(tab.Header?.ToString()))
+                tab.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private void BtnLogout_Click(object sender, RoutedEventArgs e)
+    {
+        Session.End();
+        new LoginWindow().Show();
+        Close();
     }
 }

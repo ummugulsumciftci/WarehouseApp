@@ -11,7 +11,7 @@ public partial class TransferRequestView : UserControl
     public TransferRequestView()
     {
         InitializeComponent();
-        Loaded += (_, _) => { LoadBranches(); LoadRequests(); };
+        Loaded += (_, _) => { LoadBranches(); LoadRequests(); ApplyRole(); };
     }
 
     private void LoadBranches()
@@ -228,4 +228,13 @@ public partial class TransferRequestView : UserControl
     }
 
     private void BtnRefresh_Click(object sender, RoutedEventArgs e) => LoadRequests();
+
+    // Only admins can approve (execute) or reject transfers
+    private void ApplyRole()
+    {
+        var v = Session.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+        btnExecute.Visibility = v;
+        btnReject.Visibility = v;
+        chkSimulateError.Visibility = v;
+    }
 }

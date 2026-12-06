@@ -27,8 +27,8 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
             <Button Content="Mark In Transit" Padding="8,3" Margin="0,0,8,0" Click="BtnInTransit_Click"/>
             <Button Content="Mark Delivered"  Padding="8,3" Margin="0,0,8,0" Click="BtnDelivered_Click"/>
-            <Button Content="Cancel Shipment" Padding="8,3" Margin="0,0,25,0" Click="BtnCancel_Click"/>
-            <Button Content="Delete Cancelled Records" Padding="8,3" Foreground="DarkRed"
+            <Button x:Name="btnCancel" Content="Cancel Shipment" Padding="8,3" Margin="0,0,25,0" Click="BtnCancel_Click"/>
+            <Button x:Name="btnDeleteCancelled" Content="Delete Cancelled Records" Padding="8,3" Foreground="DarkRed"
                     Click="BtnDeleteCancelled_Click"/>
         </StackPanel>
 
