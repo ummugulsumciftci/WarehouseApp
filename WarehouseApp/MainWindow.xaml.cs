@@ -8,7 +8,7 @@ public partial class MainWindow : Window
 {
     // The only tabs a regular USER can see. Every other tab is admin-only.
     private static readonly string[] UserTabs =
-        { "Stock Search", "Transfers", "Shipments", "Stock Audit" };
+    { "Stock Search", "Critical Stock", "Transfers", "Shipments", "Stock Audit" };
 
     public MainWindow()
     {

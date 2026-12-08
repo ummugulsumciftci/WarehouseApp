@@ -1,4 +1,5 @@
-﻿using Oracle.ManagedDataAccess.Client;
+﻿using System.Data;
+using Oracle.ManagedDataAccess.Client;
 
 namespace WarehouseApp.Data;
 
@@ -43,23 +44,29 @@ public static class TransferService
                 quantity = Convert.ToInt32(reader.GetValue(3));
             }
 
-            // 2) UPDATE #1: decrease source stock (only if there is enough)
-            using (var cmd = Cmd(@"
-                UPDATE stock SET quantity = quantity - :qty
-                WHERE branch_id = :src AND product_id = :pid AND quantity >= :qty"))
+            // 2) Functionality 15: PL/SQL procedure checks availability and decreases the source stock
+            using (var cmd = Cmd("check_and_decrease_stock"))
             {
-                cmd.Parameters.Add(new OracleParameter("qty", quantity));
-                cmd.Parameters.Add(new OracleParameter("src", sourceId));
-                cmd.Parameters.Add(new OracleParameter("pid", productId));
-                if (cmd.ExecuteNonQuery() == 0)
-                    throw new InvalidOperationException("Insufficient stock at the source branch.");
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add(new OracleParameter("p_branch_id", sourceId));
+                cmd.Parameters.Add(new OracleParameter("p_product_id", productId));
+                cmd.Parameters.Add(new OracleParameter("p_quantity", quantity));
+                try
+                {
+                    cmd.ExecuteNonQuery();
+                }
+                catch (OracleException ex) when (ex.Number >= 20000 && ex.Number <= 20999)
+                {
+                    // Business error raised with RAISE_APPLICATION_ERROR -> show only its text
+                    throw new InvalidOperationException(CleanOracleMessage(ex));
+                }
             }
 
             // Demo: fail AFTER the source was decreased, to show that ROLLBACK undoes it
             if (simulateFailure)
                 throw new InvalidOperationException("Simulated error after decreasing the source stock.");
 
-            // 3) UPDATE #2: increase destination stock (INSERT if the row does not exist yet)
+            // 3) Increase destination stock (INSERT if the row does not exist yet)
             using (var cmd = Cmd(@"
                 UPDATE stock SET quantity = quantity + :qty
                 WHERE branch_id = :dest AND product_id = :pid"))
@@ -112,5 +119,13 @@ public static class TransferService
             tx.Rollback();
             throw;
         }
+    }
+
+    // "ORA-20001: Insufficient stock ...\nORA-06512: at ..." -> "Insufficient stock ..."
+    private static string CleanOracleMessage(OracleException ex)
+    {
+        string firstLine = ex.Message.Split('\n')[0];
+        int colon = firstLine.IndexOf(": ", StringComparison.Ordinal);
+        return colon >= 0 ? firstLine[(colon + 2)..].Trim() : firstLine.Trim();
     }
 }

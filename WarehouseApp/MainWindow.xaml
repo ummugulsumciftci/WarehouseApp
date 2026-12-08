@@ -15,6 +15,9 @@
             <TabItem Header="Stock Search">
                 <views:StockSearchView/>
             </TabItem>
+            <TabItem Header="Critical Stock">
+                <views:CriticalStockView/>
+            </TabItem>
             <TabItem Header="Branches">
                 <views:BranchManagementView/>
             </TabItem>
@@ -38,6 +41,9 @@
             </TabItem>
             <TabItem Header="Dashboard">
                 <views:DashboardView/>
+            </TabItem>
+            <TabItem Header="Audit Trail">
+                <views:StockHistoryView/>
             </TabItem>
         </TabControl>
     </DockPanel>

@@ -1,0 +1,39 @@
+﻿<UserControl x:Class="WarehouseApp.Views.StockHistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Text="Stock Audit Trail" FontWeight="Bold" FontSize="14"
+                       VerticalAlignment="Center" Margin="0,0,20,0"/>
+            <TextBlock Text="Branch:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <ComboBox x:Name="cmbBranch" Width="150" Margin="0,0,12,0"
+                      DisplayMemberPath="BRANCH_NAME" SelectedValuePath="BRANCH_ID"/>
+            <TextBlock Text="Product:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <ComboBox x:Name="cmbProduct" Width="150" Margin="0,0,12,0"
+                      DisplayMemberPath="PRODUCT_NAME" SelectedValuePath="PRODUCT_ID"/>
+            <TextBlock Text="User:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox x:Name="txtUser" Width="100" Margin="0,0,12,0"/>
+            <Button Content="Search" Padding="10,3" Click="BtnSearch_Click"/>
+        </StackPanel>
+
+        <DataGrid x:Name="dgLog" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Log ID"   Binding="{Binding LOG_ID}" Width="60"/>
+                <DataGridTextColumn Header="Date"
+                                    Binding="{Binding CHANGED_AT, StringFormat=dd.MM.yyyy HH:mm:ss}" Width="140"/>
+                <DataGridTextColumn Header="User"     Binding="{Binding CHANGED_BY}" Width="100"/>
+                <DataGridTextColumn Header="Action"   Binding="{Binding ACTION}" Width="70"/>
+                <DataGridTextColumn Header="Branch"   Binding="{Binding BRANCH_NAME}" Width="*"/>
+                <DataGridTextColumn Header="Product"  Binding="{Binding PRODUCT_NAME}" Width="*"/>
+                <DataGridTextColumn Header="Old Qty"  Binding="{Binding OLD_QUANTITY}" Width="70"/>
+                <DataGridTextColumn Header="New Qty"  Binding="{Binding NEW_QUANTITY}" Width="70"/>
+                <DataGridTextColumn Header="Change"   Binding="{Binding QTY_CHANGE}" Width="70"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</UserControl>

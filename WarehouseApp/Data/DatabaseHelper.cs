@@ -8,9 +8,24 @@ public static class DatabaseHelper
     private const string ConnectionString =
         "User Id=warehouse;Password=warehouse123;Data Source=localhost:1521/FREEPDB1;";
 
-    public static OracleConnection GetConnection() => new OracleConnection(ConnectionString);
+    // Every connection tells Oracle which application user is working (CLIENT_IDENTIFIER).
+    // The stock audit trigger (functionality 14) reads this value.
+    public static OracleConnection GetConnection()
+    {
+        var conn = new OracleConnection(ConnectionString);
+        conn.StateChange += (_, e) =>
+        {
+            if (e.CurrentState != ConnectionState.Open) return;
 
-    // SELECT sorguları için: sonucu DataTable olarak döner
+            string appUser = string.IsNullOrEmpty(Session.Username) ? "anonymous" : Session.Username;
+            using var cmd = new OracleCommand("BEGIN DBMS_SESSION.SET_IDENTIFIER(:appUser); END;", conn);
+            cmd.Parameters.Add(new OracleParameter("appUser", appUser));
+            cmd.ExecuteNonQuery();
+        };
+        return conn;
+    }
+
+    // For SELECT queries: returns the result as a DataTable
     public static DataTable ExecuteQuery(string sql, params OracleParameter[] parameters)
     {
         using var conn = GetConnection();
@@ -23,7 +38,7 @@ public static class DatabaseHelper
         return table;
     }
 
-    // INSERT / UPDATE / DELETE için: etkilenen satır sayısını döner
+    // For INSERT / UPDATE / DELETE: returns the number of affected rows
     public static int ExecuteNonQuery(string sql, params OracleParameter[] parameters)
     {
         using var conn = GetConnection();
